@@ -111,7 +111,9 @@ end
 local function applySpeed(humanoid, level)
 	local speed = 16 + (level - 1) * 16 / 9 -- 16 -> 32
 	-- Базовая скорость для других систем: BoxJob вычитает из неё замедление от коробок
-	humanoid.WalkSpeed = speed
+	-- Прибавка от колы (SpeedBonus) не сгорает при покупке апгрейда скорости
+	local bonus = humanoid:GetAttribute("SpeedBonus")
+	humanoid.WalkSpeed = speed + (typeof(bonus) == "number" and bonus or 0)
 	humanoid:SetAttribute("BaseWalkSpeed", speed) -- после WalkSpeed: BoxJob пересчитает замедление
 end
 

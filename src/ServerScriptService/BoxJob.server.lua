@@ -2,11 +2,13 @@
 --
 -- Как это работает:
 --  * на почте игрок ЗАЖИМАЕТ кнопку (ProximityPrompt) и берёт коробку. Коробка физическая
---    и висит на верёвке: первая привязана к игроку, следующие — цепочкой к предыдущей;
+--    и висит на верёвке;
+--  * каждая коробка на своей верёвке привязана к игроку (не цепочкой);
 --  * мир влияет на коробки: фура отбрасывает их и тащит игрока за собой (это делает
 --    клиент в BoxJobHud, потому что физикой коробок управляет игрок);
 --  * каждая коробка замедляет на SLOW_PER_BOX. Если скорость уже меньше MIN_PICKUP_SPEED,
---    взять ещё нельзя. Быстрее (апгрейд «Скорость») — значит, больше коробок за раз;
+--    взять ещё нельзя. Быстрее (апгрейд «Скорость», Bloxy Cola) — значит, больше коробок за раз.
+--    Кола и другие временные прибавки пишутся в атрибут Humanoid SpeedBonus;
 --  * коробки нужно донести до блока-триггера в фуре: игрок заходит в него — сдаются все
 --    коробки, а коробка, закинутая в триггер, сдаётся сама;
 --  * награда за коробку: BOX_REWARD × множитель монет (апгрейд) × множитель серии;
@@ -42,6 +44,7 @@ local MAX_STREAK_MULT = 10 -- до x10
 local PICKUP_HOLD = 0.6 -- сколько секунд зажимать кнопку
 local PICKUP_COOLDOWN = 0.4
 local ROPE_LENGTH = 4.5
+local ROPE_STEP = 1.5 -- разница длины верёвок соседних коробок
 local BOX_SIZE = Vector3.new(2, 2, 2)
 local BOX_DENSITY = 0.6 -- лёгкая: игрок тянет без усилия, но фура её отбрасывает
 local MAX_TRAVEL_SPEED = 70 -- studs/с: быстрее от почты до фуры донести нельзя (защита от телепорта)
@@ -112,13 +115,21 @@ local function humanoidOf(player)
 	return character and character:FindFirstChildOfClass("Humanoid"), character
 end
 
+-- Временная прибавка к скорости (Bloxy Cola и т.п.): атрибут SpeedBonus на Humanoid
+local function speedBonus(humanoid)
+	local bonus = humanoid and humanoid:GetAttribute("SpeedBonus")
+	return typeof(bonus) == "number" and bonus or 0
+end
+
+-- Скорость без коробок: база (апгрейд) + прибавка от колы
 local function baseSpeed(player, data)
 	local humanoid = humanoidOf(player)
 	local fromUpgrade = humanoid and humanoid:GetAttribute("BaseWalkSpeed")
 	if typeof(fromUpgrade) == "number" then
-		return fromUpgrade
+		return fromUpgrade + speedBonus(humanoid)
 	end
-	return data.baseSpeed or (humanoid and humanoid.WalkSpeed) or 16
+	local base = data.baseSpeed or (humanoid and humanoid.WalkSpeed - speedBonus(humanoid)) or 16
+	return base + speedBonus(humanoid)
 end
 
 local function speedWith(player, data, count)
@@ -157,7 +168,7 @@ local function applySpeed(player)
 		return -- танец с блокировкой движения: скорость вернёт DanceServer
 	end
 	if not data.baseSpeed and humanoid:GetAttribute("BaseWalkSpeed") == nil then
-		data.baseSpeed = humanoid.WalkSpeed -- без UpgradeHandler: запоминаем скорость до коробок
+		data.baseSpeed = humanoid.WalkSpeed - speedBonus(humanoid) -- без UpgradeHandler: скорость до коробок и колы
 	end
 	humanoid.WalkSpeed = #data.boxes > 0 and speedWith(player, data, #data.boxes) or baseSpeed(player, data)
 end
@@ -173,7 +184,8 @@ local function attachmentOn(part, name)
 	return attachment
 end
 
--- Цепочка: игрок -> коробка 1 -> коробка 2 -> ...
+-- Каждая коробка на своей верёвке к игроку. Длина чуть разная (ROPE_LENGTH + 0 / 1.5 / 3),
+-- чтобы коробки висели «гроздью», а не в одной точке.
 local function relink(player)
 	local data = carriers[player]
 	local _, character = humanoidOf(player)
@@ -181,21 +193,20 @@ local function relink(player)
 	if not data or not root then
 		return
 	end
-	local previous = attachmentOn(root, "BoxRopeAttachment")
-	for _, box in data.boxes do
+	local anchor = attachmentOn(root, "BoxRopeAttachment")
+	for index, box in data.boxes do
 		local rope = box:FindFirstChild("Rope")
 		if not rope then
 			rope = Instance.new("RopeConstraint")
 			rope.Name = "Rope"
-			rope.Length = ROPE_LENGTH
 			rope.Visible = true
 			rope.Thickness = 0.12
 			rope.Color = BrickColor.new("Brown")
 			rope.Attachment1 = attachmentOn(box, "Front")
 			rope.Parent = box
 		end
-		rope.Attachment0 = previous
-		previous = attachmentOn(box, "Back")
+		rope.Length = ROPE_LENGTH + ((index - 1) % 3) * ROPE_STEP
+		rope.Attachment0 = anchor
 	end
 end
 
@@ -440,10 +451,12 @@ local function onCharacterAdded(player, character)
 		dropAll(player, true) -- персонаж пропал без смерти (респавн админом и т.п.)
 		publish(player)
 	end)
-	humanoid:GetAttributeChangedSignal("BaseWalkSpeed"):Connect(function()
-		applySpeed(player)
-		publish(player)
-	end)
+	for _, attribute in { "BaseWalkSpeed", "SpeedBonus" } do
+		humanoid:GetAttributeChangedSignal(attribute):Connect(function()
+			applySpeed(player)
+			publish(player)
+		end)
+	end
 	humanoid.Died:Connect(function()
 		local data = carriers[player]
 		if not data then
