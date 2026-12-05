@@ -36,7 +36,7 @@ check("W2. физикой коробки управляет игрок, свой
 check("W3. каждая коробка замедляет: 16 -> 14.5", hum.WalkSpeed == 14.5 and player:GetAttribute("BoxesCarried") == 1)
 take(1)
 local b2 = boxes()[2]
-check("W3. вторая коробка висит на первой (цепочка)", find(b2, "Rope").Attachment0.Parent == b1 and hum.WalkSpeed == 13)
+check("W3. вторая коробка тоже привязана к игроку (не к первой), верёвка чуть длиннее", find(b2, "Rope").Attachment0.Parent == root and find(b2, "Rope").Length == find(b1, "Rope").Length + 1.5 and hum.WalkSpeed == 13)
 take(4)
 check("W4. 6 коробок: скорость 7 — меньше 8, больше взять нельзя", #boxes() == 6 and hum.WalkSpeed == 7 and player:GetAttribute("BoxesCanTake") == 0)
 take(1)
@@ -82,11 +82,21 @@ check(("W12. скорость 32 (апгрейд): можно взять бол�
 hum2:SetAttribute("BaseWalkSpeed", 16)
 check("W12. скорость упала (сменилась база): замедление пересчитано, брать нельзя", hum2.WalkSpeed == 4 and p2:GetAttribute("BoxesCanTake") == 0)
 
+-- кола: прибавка к скорости учитывается
+local pc, humc, coinsc, promptc, takec = setup({base = 16})
+humc.WalkSpeed = 20; humc:SetAttribute("SpeedBonus", 4) -- выпил колу дважды
+takec(1)
+check("W16. выпил колу (+4): с коробкой скорость 20 − 1.5 = 18.5 (кола не пропала)", humc.WalkSpeed == 18.5)
+takec(20)
+check(("W16. с колой можно унести больше: %d коробок вместо 6"):format(#boxes()), #boxes() == 9)
+humc:SetAttribute("SpeedBonus", 6)
+check("W16. выпил ещё: замедление пересчитано с новой прибавкой", humc.WalkSpeed == 16 + 6 - 9 * 1.5 and pc:GetAttribute("BoxesCanTake") == 1)
+
 -- коробку уничтожило что-то ещё (событие «Вьетнам»)
 local p3, hum3, coins3, prompt3, take3 = setup()
 take3(3)
 boxes()[2]:Destroy()
-check("W13. коробку уничтожил взрыв события: список и скорость пересчитаны, цепочка перевязана", #boxes() == 2 and p3:GetAttribute("BoxesCarried") == 2 and hum3.WalkSpeed == 13 and find(boxes()[2], "Rope").Attachment0.Parent == boxes()[1])
+check("W13. коробку уничтожил взрыв события: список и скорость пересчитаны, остальные висят на игроке", #boxes() == 2 and p3:GetAttribute("BoxesCarried") == 2 and hum3.WalkSpeed == 13 and find(boxes()[2], "Rope").Attachment0.Parent == p3.Character:FindFirstChild("HumanoidRootPart"))
 
 -- выход игрока
 PlayersSvc.PlayerRemoving:Fire(p3)

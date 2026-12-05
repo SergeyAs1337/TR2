@@ -72,6 +72,21 @@ local function filled(name) return math.floor(find(card(name), "Bar.Fill").Size[
 local function buyColor(name) return find(card(name), "BuyButton.Face").BackgroundColor3 end
 runFor(1)
 check("S1. окно UpgradeGUI создано кодом и закрыто; 4 карточки", shopGui ~= nil and find(shopGui, "Window").Visible == false and card("Health") and card("Speed") and card("Regen") and card("CoinMultiplier"))
+local nullbit = newInst("Model", "Nullbit"); local nbRoot = mkPart("HumanoidRootPart", v3(0, 0, 0), true); nbRoot.Parent = nullbit
+local talk = newInst("ProximityPrompt", "TalkPrompt"); talk.Parent = nullbit; nullbit.Parent = Workspace
+local stranger = newInst("Model", "Serg20087720"); local talk2 = newInst("ProximityPrompt", "TalkPrompt"); talk2.Parent = stranger
+PromptSvc.PromptTriggered:Fire(talk2, pl)
+check("S1. разговор с другим NPC прокачку не открывает", find(shopGui, "Window").Visible == false)
+PromptSvc.PromptTriggered:Fire(talk, mkPlayer("Other", v3(0, 0, 0)))
+check("S1. чужое нажатие на Nullbit у меня окно не открывает", find(shopGui, "Window").Visible == false)
+PromptSvc.PromptTriggered:Fire(talk, pl)
+check("S1. нажал TalkPrompt у Nullbit: прокачка открылась (как раньше)", find(shopGui, "Window").Visible and UI.get("Upgrades").isOpen())
+pl.Character:FindFirstChild("HumanoidRootPart").Position = v3(50, 0, 0); runFor(1)
+check("S1. отошёл от Nullbit: окно закрылось само", not UI.get("Upgrades").isOpen())
+pl.Character:FindFirstChild("HumanoidRootPart").Position = v3(0, 0, 0)
+local sign = newInst("ProximityPrompt", "ShopSign"); sign:SetAttribute("OpensScreen", "Upgrades"); sign.Parent = nbRoot
+PromptSvc.PromptTriggered:Fire(sign, pl)
+check("S1. любая кнопка с атрибутом OpensScreen = \"Upgrades\" тоже открывает", UI.get("Upgrades").isOpen())
 check("S1. открывается по имени «Upgrades»", UI.open("Upgrades") and find(shopGui, "Window").Visible)
 check("S2. без данных: все на уровне 1, «Купить · 🪙 100»", find(card("Health"), "LevelText").Text == "1 / 10" and buyLabel("Speed") == "Купить · 🪙 100" and filled("Regen") == 1)
 check("S2. «было → станет»: 100 ХП → 200 ХП; 16 → 17.8; x1 → x2", find(card("Health"), "Effect").Text == "100 ХП  →  200 ХП" and find(card("Speed"), "Effect").Text == "16  →  17.8" and find(card("CoinMultiplier"), "Effect").Text == "x1  →  x2")

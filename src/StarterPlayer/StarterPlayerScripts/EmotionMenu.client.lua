@@ -1,6 +1,8 @@
 -- StarterPlayer/StarterPlayerScripts/EmotionMenu  (LocalScript)  v1 — меню эмоций
 -- Заменяет StarterGui/EmotionGui и StarterPlayerScripts/ewq (оба удалить). Стиль админ-панели.
---   * открывается клавишей G или кнопкой «Эмоции» в HUD (на телефоне тоже);
+--   * открывается клавишей G или маленькой круглой кнопкой 💃 в верхней панели рядом с кнопками
+--     Roblox (на ПК и на телефоне). Место берётся из GuiService.TopbarInset — это свободная
+--     часть верхней панели, поэтому кнопка не налезает на меню и чат Roblox;
 --   * все танцы из ReplicatedStorage.Dances сеткой, текущий подсвечен;
 --   * остановить: кнопка в меню, пробел, прыжок или B на геймпаде. Событие на сервер уходит,
 --     только если игрок действительно танцует (раньше — на каждый прыжок).
@@ -8,6 +10,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 
 local UILib = require(ReplicatedStorage:WaitForChild("UILib"))
 local THEME = UILib.THEME
@@ -26,6 +29,14 @@ win = UILib.window({
 	player = player,
 	onOpen = function()
 		win.refresh()
+		if win.onToggled then
+			win.onToggled()
+		end
+	end,
+	onClose = function()
+		if win.onToggled then
+			win.onToggled()
+		end
 	end,
 })
 local body = win.body
@@ -115,6 +126,69 @@ function win.refresh()
 end
 
 player:GetAttributeChangedSignal("Dancing"):Connect(highlight)
+
+-- ===== Маленькая кнопка в верхней панели =====
+local TOP_BUTTON_SIZE = 44 -- как кнопки Roblox в верхней панели
+local topGui = UILib.screenGui("EmoteTopButton", 20, player)
+topGui.IgnoreGuiInset = true -- координаты от самого верха экрана, прямо в верхней панели
+
+local topButton = UILib.make("TextButton", {
+	Name = "EmoteButton",
+	Size = UDim2.new(0, TOP_BUTTON_SIZE, 0, TOP_BUTTON_SIZE),
+	Position = UDim2.new(0, 104, 0, 4),
+	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+	BackgroundTransparency = 0.3,
+	BorderSizePixel = 0,
+	Text = "💃",
+	TextSize = 22,
+	Font = THEME.font,
+	TextColor3 = THEME.text,
+	AutoButtonColor = false,
+}, topGui)
+UILib.corner(topButton, TOP_BUTTON_SIZE // 2)
+local topStroke = UILib.stroke(topButton, 2, UILib.palette("accent").face)
+topStroke.Transparency = 1
+
+-- Ставим кнопку в свободную часть верхней панели (справа от кнопок Roblox)
+local function placeTopButton()
+	local ok, inset = pcall(function()
+		return GuiService.TopbarInset
+	end)
+	local minX, minY, height = 104, 0, 52
+	if ok and inset then
+		local min = inset.Min
+		minX = (min and min.X) or minX
+		minY = (min and min.Y) or minY
+		height = inset.Height or height
+	end
+	local size = math.clamp(height - 8, 32, TOP_BUTTON_SIZE)
+	topButton.Size = UDim2.new(0, size, 0, size)
+	topButton.Position = UDim2.new(0, minX + 6, 0, minY + math.max(0, (height - size) / 2))
+end
+placeTopButton()
+pcall(function()
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(placeTopButton)
+end)
+
+topButton.Activated:Connect(function()
+	win.toggle()
+end)
+topButton.MouseEnter:Connect(function()
+	topButton.BackgroundTransparency = 0.15
+end)
+topButton.MouseLeave:Connect(function()
+	topButton.BackgroundTransparency = 0.3
+end)
+
+-- Обводка подсвечивает кнопку, пока меню открыто или игрок танцует
+local function updateTopButton()
+	local active = win.isOpen() or player:GetAttribute("Dancing") ~= nil
+	topStroke.Transparency = active and 0 or 1
+end
+player:GetAttributeChangedSignal("Dancing"):Connect(updateTopButton)
+win.onToggled = function()
+	task.defer(updateTopButton)
+end
 
 -- G — открыть/закрыть
 ContextActionService:BindAction("ToggleEmotionMenu", function(_, state)

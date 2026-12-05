@@ -102,6 +102,9 @@
         },
         "UpgradeShop": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/UpgradeShop.client.lua"
+        },
+        "WeatherClient": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/WeatherClient.client.lua"
         }
       }
     }

@@ -1,8 +1,11 @@
+-- ReplicatedStorage/Bloxy_cola/BloxyColaScript  v2: прибавка к скорости хранится в атрибуте
+-- Humanoid SpeedBonus, поэтому её учитывают работа с коробками и апгрейд скорости.
 local Tool = script.Parent
 local enabled = true
 local usesLeft = 3
 local cooldownTime = 5
 local MAX_TOTAL_USES = 25
+local SPEED_PER_SIP = 2 -- +скорость за глоток (до смерти)
 
 -- Получаем или создаём статистику игрока
 local function getStatsFolder(player)
@@ -72,7 +75,11 @@ function onActivated()
 		if humanoid then
 			-- ✅ Применяем бонусы сразу
 			humanoid.Health = math.min(humanoid.Health + 20, humanoid.MaxHealth)
-			humanoid.WalkSpeed += 2
+			-- Прибавка к скорости пишется в атрибут SpeedBonus: её учитывают работа с коробками
+			-- (BoxJob) и апгрейд скорости, поэтому она больше не пропадает при взятии коробки
+			local bonus = humanoid:GetAttribute("SpeedBonus")
+			humanoid.WalkSpeed += SPEED_PER_SIP -- сначала скорость, потом атрибут: BoxJob пересчитает по нему
+			humanoid:SetAttribute("SpeedBonus", (typeof(bonus) == "number" and bonus or 0) + SPEED_PER_SIP)
 
 			local counter = getStatsFolder(player)
 			counter.Value += 1

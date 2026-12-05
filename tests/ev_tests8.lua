@@ -340,6 +340,11 @@ dancesF = newInst("Folder", "Dances"); dancesF.Parent = ReplicatedStorage
 for _, n in ipairs({"Wave", "Floss"}) do local a = newInst("Animation", n); a.Parent = dancesF end
 local dr = remoteEvent("DanceRequest"); local de = remoteEvent("DanceEnded")
 RUN.emotionMenu()
+local topBtn = find(ep:FindFirstChild("PlayerGui"), "EmoteTopButton.EmoteButton")
+check("UI-E0. маленькая кнопка 💃 в верхней панели, справа от кнопок Roblox (TopbarInset)", topBtn ~= nil and topBtn.Text == "💃" and topBtn.Position[2] == 126 and topBtn.Size[2] == 44 and topBtn.Parent.IgnoreGuiInset == true)
+topBtn.Activated:Fire()
+check("UI-E0. кнопка открывает меню эмоций, повторно — закрывает", UI.get("Emotes").isOpen() and (function() topBtn.Activated:Fire(); return not UI.get("Emotes").isOpen() end)())
+runFor(0.3)
 check("UI-E1. клавиша G привязана, окно ещё закрыто", CASvc.bound.ToggleEmotionMenu ~= nil and not UI.get("Emotes").isOpen())
 CASvc.bound.ToggleEmotionMenu.fn("ToggleEmotionMenu", "UserInputState.Begin")
 local egui = ep:FindFirstChild("PlayerGui"):FindFirstChild("EmotionGui")

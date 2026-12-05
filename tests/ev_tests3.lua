@@ -206,7 +206,7 @@ local nxt2 = EV.GetNextRandomAt()
 check("E5. после включения снова есть время следующего", nxt2 ~= nil and nxt2 - Workspace:GetServerTimeNow() > 0)
 local waited = 0
 while not EV.GetCurrent() and waited < 600 do runFor(1); waited += 1 end
-check(("E5. событие запустилось по истечении паузы (через %d с после включения, а не сразу)"):format(waited + 200), EV.GetCurrent() ~= nil and waited + 200 >= 240 and waited + 200 <= 360)
+check(("E5. событие запустилось по истечении паузы (через %d с после включения, а не сразу)"):format(waited + 200), EV.GetCurrent() ~= nil and waited + 200 >= 240 and waited + 200 <= 362) -- +2 с: шаг опроса контроллера и шаг теста
 check("E6. во время события времени следующего нет", EV.GetNextRandomAt() == nil)
 runFor(130)
 check("E6. после события снова публикуется время следующего", EV.GetCurrent() == nil and EV.GetNextRandomAt() ~= nil)

@@ -1,8 +1,10 @@
 -- StarterPlayer/StarterPlayerScripts/UpgradeShop  (LocalScript)  v2 — стиль админ-панели
 -- Заменяет StarterGui/UpgradeGUI (его нужно удалить вместе с его LocalScript).
 -- Четыре карточки: иконка, уровень, полоска уровня, «было → станет», кнопка с ценой.
--- Открывается кнопкой «⬆ Апгрейды» в HUD (CoinsHud) или из любого LocalScript:
---   require(ReplicatedStorage.UILib).open("Upgrades")
+-- Открывается у NPC Nullbit, как раньше: кнопка TalkPrompt на NPC (ловится здесь, на клиенте,
+-- поэтому работает, даже если скрипт quest у NPC старый). Отошёл от NPC дальше UPGRADE_NPC_RANGE —
+-- окно закрывается само. Любая другая кнопка ProximityPrompt с атрибутом OpensScreen = "Upgrades"
+-- тоже открывает прокачку. Из кода: require(ReplicatedStorage.UILib).open("Upgrades")
 --
 -- Сервер не меняется: покупка идёт в UpgradeRequest, уровни приходят в атрибуте игрока
 -- "Upgrades" (JSON), отказ приходит через UpgradeRequest.OnClientEvent.
@@ -13,6 +15,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+
+local UPGRADE_NPCS = { Nullbit = true } -- модели NPC, у которых открывается прокачка
+local UPGRADE_NPC_RANGE = 20 -- дальше этого от NPC окно закрывается
 
 local UILib = require(ReplicatedStorage:WaitForChild("UILib"))
 local THEME = UILib.THEME
@@ -271,3 +277,45 @@ task.spawn(function()
 	end
 end)
 refresh()
+
+-- ===== Открытие у NPC =====
+local sourcePart = nil -- откуда открыли окно (чтобы закрыть, когда игрок отойдёт)
+local watching = 0
+
+local function closeWhenFar()
+	watching += 1
+	local myWatch = watching
+	task.spawn(function()
+		while myWatch == watching and win.isOpen() and sourcePart and sourcePart.Parent do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and (root.Position - sourcePart.Position).Magnitude > UPGRADE_NPC_RANGE then
+				win.close()
+				break
+			end
+			task.wait(0.5)
+		end
+	end)
+end
+
+local function promptOpensUpgrades(prompt)
+	if prompt:GetAttribute("OpensScreen") == "Upgrades" then
+		return true
+	end
+	local model = prompt:FindFirstAncestorOfClass("Model")
+	return model ~= nil and UPGRADE_NPCS[model.Name] == true and prompt.Name == "TalkPrompt"
+end
+
+ProximityPromptService.PromptTriggered:Connect(function(prompt, who)
+	if who ~= player or not promptOpensUpgrades(prompt) then
+		return
+	end
+	local holder = prompt.Parent
+	if holder and not holder:IsA("BasePart") then
+		local model = prompt:FindFirstAncestorOfClass("Model")
+		holder = model and (model.PrimaryPart or model:FindFirstChild("HumanoidRootPart") or model:FindFirstChildWhichIsA("BasePart"))
+	end
+	sourcePart = holder
+	win.open()
+	closeWhenFar()
+end)

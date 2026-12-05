@@ -3,7 +3,7 @@
 -- Заменяет StarterGui/CoinsDeaths. Строится кодом и подстраивается под размер экрана.
 --   * число монет «докручивается» до нового значения и подпрыгивает при изменении;
 --   * до миллиона число полностью («12 345»), дальше коротко («1.25M»);
---   * кнопки «Апгрейды» и «Эмоции» открывают окна UpgradeShop и EmotionMenu через UILib;
+--   * кнопки меню из MENU_BUTTONS открывают окна через UILib (прокачка — у NPC Nullbit, эмоции — кнопка сверху);
 --   * слушает сообщения сервера: Notify (уведомление) и OpenScreen (открыть окно по имени).
 -- Добавить свою кнопку в меню: допиши строку в MENU_BUTTONS (окно должно быть создано
 -- через UILib.window с таким же name).
@@ -17,8 +17,8 @@ local THEME = UILib.THEME
 local FORMAT_NUMBERS = true -- false: «1234567» без разделителей и сокращений
 local COUNT_TIME = 0.4 -- секунд «докрутки» числа
 local MENU_BUTTONS = {
-	{ name = "Upgrades", text = "⬆  Апгрейды", color = "accent" },
-	{ name = "Emotes", text = "💃  Эмоции", color = "neutral" },
+	-- Прокачка открывается у NPC Nullbit, как раньше. Нужна кнопка в HUD — раскомментируй:
+	-- { name = "Upgrades", text = "⬆  Апгрейды", color = "accent" },
 }
 
 local player = Players.LocalPlayer

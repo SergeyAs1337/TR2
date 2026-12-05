@@ -34,10 +34,11 @@ sed 's/^local FORMAT_NUMBERS = true.*$/local FORMAT_NUMBERS = false/' $S/Starter
       "danceServer:ServerScriptService/DanceServer.server.lua" "emotionMenu:StarterPlayer/StarterPlayerScripts/EmotionMenu.client.lua" \
       "eatIce:ReplicatedStorage/IceCream/EatServer.server.lua" "eatMilk:ReplicatedStorage/milkynet/EatServer.server.lua" \
       "itemSave:ServerScriptService/ItemSAVE.server.lua" \
-      "boxJob:ServerScriptService/BoxJob.server.lua" "boxJobHud:StarterPlayer/StarterPlayerScripts/BoxJobHud.client.lua"; do
+      "boxJob:ServerScriptService/BoxJob.server.lua" "boxJobHud:StarterPlayer/StarterPlayerScripts/BoxJobHud.client.lua" \
+      "weatherClient:StarterPlayer/StarterPlayerScripts/WeatherClient.client.lua"; do
     echo "RUN.${pair%%:*} = function()"; cat "$S/${pair#*:}"; echo; echo "end"
   done
-  cat ev_tests.lua ev_tests2.lua ev_tests3.lua ev_tests4.lua ev_tests5.lua ev_tests6.lua ev_tests7.lua ev_tests8.lua ev_tests9.lua
+  cat ev_tests.lua ev_tests2.lua ev_tests3.lua ev_tests4.lua ev_tests5.lua ev_tests6.lua ev_tests7.lua ev_tests8.lua ev_tests9.lua ev_tests10.lua
 } > $T/combined.lua
 "$LUAU" $T/combined.lua > $T/out.txt 2>&1 || true
 if [ -n "$KEEP" ]; then cp $T/combined.lua $T/out.txt "$KEEP"/; fi
