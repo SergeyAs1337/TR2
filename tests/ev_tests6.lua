@@ -41,7 +41,7 @@ local coinsValue = frame:FindFirstChild("Coins"):FindFirstChild("Value")
 local deathsValue = frame:FindFirstChild("Deaths"):FindFirstChild("Value")
 check("H1. HUD создан кодом, не пересоздаётся при респавне, подстраивается под экран", gui ~= nil and gui.ResetOnSpawn == false and frame:FindFirstChild("FitScale") ~= nil)
 check("H1. слева посередине: якорь (0, 0.5)", frame.AnchorPoint[1] == 0 and frame.AnchorPoint[2] == 0.5 and frame.Position[3] == 0.5)
-check("H1. плашки монет и смертей, кнопка «⬆ Апгрейды»", coinsValue ~= nil and deathsValue ~= nil and frame:FindFirstChild("UpgradesButton"):FindFirstChild("Face"):FindFirstChild("Label").Text == "⬆  Апгрейды")
+check("H1. плашки монет и смертей; кнопки «Апгрейды» в HUD нет (прокачка у NPC Nullbit)", coinsValue ~= nil and deathsValue ~= nil and frame:FindFirstChild("UpgradesButton") == nil)
 runFor(0.5)
 check("H2. стартовые значения: монеты «1.23M», смерти «42»", coinsValue.Text == "1.23M" and deathsValue.Text == "42")
 coins.Value = 50
@@ -53,16 +53,6 @@ check("H3. несколько изменений подряд: показыва�
 deaths.Value = 43; runFor(0.6)
 check("H3. смерти обновляются", deathsValue.Text == "43")
 check("H3. один обработчик на монеты", #coins._p._changed.Value.handlers == 1)
-
--- кнопка меню открывает окно по имени
-local w = sharedUI.window({ name = "Upgrades", title = "x" })
-frame:FindFirstChild("UpgradesButton"):FindFirstChild("Face").Activated:Fire()
-check("H4. кнопка «Апгрейды» открывает окно Upgrades…", w.isOpen())
-frame:FindFirstChild("UpgradesButton"):FindFirstChild("Face").Activated:Fire()
-check("H4. …и повторным нажатием закрывает", not w.isOpen())
-w.gui:Destroy(); local wc = warnCount
-frame:FindFirstChild("UpgradesButton"):FindFirstChild("Face").Activated:Fire()
-check("H4. окна нет: предупреждение, без ошибки", warnCount == wc + 1)
 
 -- данные грузятся позже
 local p2, c2, d2, addLate = setup(runCoinsHud, false)

@@ -265,6 +265,7 @@ PhysicalProperties = {new = function(...) return {...} end}
 BrickColor = BrickColor or {new = function(n) return {Name = n} end}
 local GuiSvc = {TopbarInset = {Min = {X = 120, Y = 0}, Height = 58}}
 function GuiSvc:GetPropertyChangedSignal() return Signal() end
+local PromptSvc = {}
 local CASvc = {bound = {}, BindAction = function(self, name, fn, touch, ...) self.bound[name] = {fn = fn, keys = {...}} end, UnbindAction = function(self, name) self.bound[name] = nil end}
 local MarketSvc = {owns = {}, prompts = {}, failCheck = false,
 	UserOwnsGamePassAsync = function(self, uid, pass) if self.failCheck then error("market down") end return self.owns[uid] == true end,
@@ -291,7 +292,7 @@ end}
 Enum.TextFilterContext = {PublicChat = "PublicChat"}
 game = {PlaceVersion = 42, JobId = "abcdef0123456789", GetService = function(self, n)
 	local t = {TweenService = TweenSvc, UserInputService = UIS, TextService = TextServiceSvc, Players = PlayersSvc, Workspace = Workspace, ReplicatedStorage = ReplicatedStorage, ServerStorage = ServerStorage,
-		ServerScriptService = ServerScriptService, HttpService = HttpSvc, ContextActionService = CASvc, GuiService = GuiSvc, CollectionService = CollectionSvc, PhysicsService = PhysicsSvc, MarketplaceService = MarketSvc, Debris = Debris, PathfindingService = Pathfinding, RunService = RunServiceSvc}
+		ServerScriptService = ServerScriptService, HttpService = HttpSvc, ContextActionService = CASvc, GuiService = GuiSvc, ProximityPromptService = PromptSvc, CollectionService = CollectionSvc, PhysicsService = PhysicsSvc, MarketplaceService = MarketSvc, Debris = Debris, PathfindingService = Pathfinding, RunService = RunServiceSvc}
 	return t[n]
 end}
 local EventsModuleInst = newInst("ModuleScript", "EventManager"); EventsModuleInst.Parent = ReplicatedStorage
@@ -366,6 +367,7 @@ typeof = function(v)
 	return realTypeof(v)
 end
 UIS.InputBegan = Signal()
+PromptSvc.PromptTriggered = Signal()
 MarketSvc.PromptGamePassPurchaseFinished = Signal()
 CFrame.lookAt = function(a, b) return CFrame.new(a) end
 local function check(n, c) print((c and "PASS " or "FAIL ") .. n) end
