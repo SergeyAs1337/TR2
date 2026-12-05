@@ -118,23 +118,157 @@ local function playSoundAt(sound, position, lifetime)
 end
 
 -- ===== 1. Дождь =====
+-- v3: настоящая погода вместо одного эмиттера над картой.
+--  * сервер ставит атрибут Workspace.Raining = true; всё красивое (темнеет небо, туман, тучи,
+--    капли вокруг камеры, звук дождя) делает у каждого игрока WeatherClient;
+--  * во время дождя бьют молнии: на земле рядом со случайным игроком сначала появляется
+--    светящийся круг-предупреждение, через RAIN.WARNING секунд туда бьёт молния
+--    (урон RAIN.DAMAGE в радиусе RAIN.RADIUS, взрыв толкает). Успел отбежать — живой;
+--  * старый эмиттер RainFall на карте, если он есть, тоже включается.
+local RAIN = {
+	STRIKE_MIN = 5, -- секунд между молниями
+	STRIKE_MAX = 12,
+	WARNING = 1.3, -- сколько горит круг перед ударом
+	RADIUS = 8, -- радиус поражения, studs
+	DAMAGE = 60, -- урон молнии (через TakeDamage: силовое поле защищает)
+	OFFSET_MIN = 4, -- насколько далеко от игрока может ударить
+	OFFSET_MAX = 28,
+	BOLT_HEIGHT = 180,
+	PRESSURE = 40000, -- толчок взрыва (не убивает сам по себе)
+}
+
+local function getLightningRemote()
+	local remote = ReplicatedStorage:FindFirstChild("LightningStrike")
+	if not remote then
+		remote = Instance.new("RemoteEvent")
+		remote.Name = "LightningStrike"
+		remote.Parent = ReplicatedStorage
+	end
+	return remote
+end
+
+local function effectPart(props)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	for key, value in props do
+		part[key] = value
+	end
+	part.Parent = Workspace
+	return part
+end
+
+-- Точка на земле под позицией (или сама позиция, если земли нет)
+local function groundBelow(position)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = {}
+	for _, info in getLivingPlayers() do
+		table.insert(ignore, info.character)
+	end
+	params.FilterDescendantsInstances = ignore
+	local result = Workspace:Raycast(position + Vector3.new(0, 150, 0), Vector3.new(0, -400, 0), params)
+	return result and result.Position or position
+end
+
+local function drawBolt(ground)
+	local top = ground + Vector3.new(math.random(-15, 15), RAIN.BOLT_HEIGHT, math.random(-15, 15))
+	local previous = top
+	local segments = 7
+	for i = 1, segments do
+		local t = i / segments
+		local point = top:Lerp(ground, t)
+		if i < segments then
+			point += Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
+		end
+		local length = (point - previous).Magnitude
+		local segment = effectPart({
+			Name = "LightningBolt",
+			Size = Vector3.new(0.6, 0.6, length),
+			CFrame = CFrame.lookAt((previous + point) / 2, point),
+			Color = Color3.fromRGB(200, 225, 255),
+		})
+		Debris:AddItem(segment, 0.25)
+		previous = point
+	end
+end
+
+local function strikeLightning(ground)
+	drawBolt(ground)
+
+	local explosion = Instance.new("Explosion")
+	explosion.Position = ground
+	explosion.BlastRadius = RAIN.RADIUS
+	explosion.BlastPressure = RAIN.PRESSURE
+	explosion.DestroyJointRadiusPercent = 0 -- убивает не взрыв, а урон ниже
+	explosion.Parent = Workspace
+
+	for _, info in getLivingPlayers() do
+		if (info.hrp.Position - ground).Magnitude <= RAIN.RADIUS then
+			info.humanoid:TakeDamage(RAIN.DAMAGE)
+		end
+	end
+
+	getLightningRemote():FireAllClients(ground)
+end
+
 local function newRain()
 	local emitter = nil
+	local run = 0
 	return {
 		Name = "Дождь",
 		Start = function()
-			-- RainFall лежит внутри модели ramki, а не прямо в Workspace
+			run += 1
+			local myRun = run
+			Workspace:SetAttribute("Raining", true)
+
+			-- старый эмиттер на карте (RainFall внутри ramki), если есть
 			local rainFall = Workspace:FindFirstChild("RainFall", true)
-			local found = rainFall and rainFall:FindFirstChildOfClass("ParticleEmitter")
-			if not found then
-				warn("[Events] Дождь: не найден RainFall с ParticleEmitter")
-				return false
+			emitter = rainFall and rainFall:FindFirstChildOfClass("ParticleEmitter")
+			if emitter then
+				emitter.Enabled = true
 			end
-			emitter = found
-			emitter.Enabled = true
+
+			getLightningRemote()
+			task.spawn(function()
+				while myRun == run do
+					task.wait(math.random(RAIN.STRIKE_MIN * 10, RAIN.STRIKE_MAX * 10) / 10)
+					if myRun ~= run then
+						break
+					end
+					local living = getLivingPlayers()
+					if #living > 0 then
+						local target = living[math.random(1, #living)]
+						local angle = math.random() * math.pi * 2
+						local distance = RAIN.OFFSET_MIN + math.random() * (RAIN.OFFSET_MAX - RAIN.OFFSET_MIN)
+						local ground = groundBelow(target.hrp.Position + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance))
+
+						local marker = effectPart({
+							Name = "LightningWarning",
+							Shape = Enum.PartType.Cylinder,
+							Size = Vector3.new(0.2, RAIN.RADIUS * 2, RAIN.RADIUS * 2),
+							CFrame = CFrame.new(ground + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+							Color = Color3.fromRGB(120, 180, 255),
+							Transparency = 0.55,
+						})
+						Debris:AddItem(marker, RAIN.WARNING + 1)
+						task.wait(RAIN.WARNING)
+						marker:Destroy()
+						if myRun == run then
+							strikeLightning(ground)
+						end
+					end
+				end
+			end)
 			return true
 		end,
 		Stop = function()
+			run += 1
+			Workspace:SetAttribute("Raining", false)
 			if emitter then
 				emitter.Enabled = false
 				emitter = nil

@@ -33,7 +33,8 @@ local function v3(x, y, z) return setmetatable({X = x, Y = y, Z = z}, V3) end
 V3.__index = function(t, k)
 	if k == "Magnitude" then return math.sqrt(t.X ^ 2 + t.Y ^ 2 + t.Z ^ 2)
 	elseif k == "Unit" then local m = math.sqrt(t.X ^ 2 + t.Y ^ 2 + t.Z ^ 2); return v3(t.X / m, t.Y / m, t.Z / m)
-	elseif k == "Dot" then return function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end end
+	elseif k == "Dot" then return function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
+	elseif k == "Lerp" then return function(a, b, alpha) return v3(a.X + (b.X - a.X) * alpha, a.Y + (b.Y - a.Y) * alpha, a.Z + (b.Z - a.Z) * alpha) end end
 end
 V3.__add = function(a, b) return v3(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 V3.__sub = function(a, b) return v3(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
@@ -114,6 +115,7 @@ function methods.FindFirstChild(self, name, recursive)
 end
 methods.WaitForChild = methods.FindFirstChild
 function methods.FindFirstChildWhichIsA(self, cls) for _, c in ipairs(rawget(self, "_kids")) do if methods.IsA(c, cls) then return c end end end
+function methods.TakeDamage(self, amount) local p = rawget(self, "_p"); p.Health = math.max(0, (p.Health or 100) - amount) end
 function methods.ChangeState(self, state) rawget(self, "_p").lastState = state end
 function methods.GetPivot(self) local pp = rawget(self, "_p").PrimaryPart; if pp then return pp.CFrame end return self.CFrame end
 function methods.LoadAnimation(self, anim) local tr = {Looped = false, IsPlaying = false, Stopped = nil, AnimationId = anim.AnimationId}; local sig = nil
@@ -157,7 +159,7 @@ function methods.FireClient(self, plr, ...) local p = rawget(self, "_p"); p.clie
 function methods.GetAttribute(self, k) local p = rawget(self, "_p"); return p.attrs and p.attrs[k] end
 function methods.Kick(self, msg) rawget(self, "_p").kicked = msg or "" end
 function methods.GetServerTimeNow(self) return now end
-function methods.FireAllClients(self, ...) table.insert(announced, (...)) end
+function methods.FireAllClients(self, ...) table.insert(announced, (...)); local p = rawget(self, "_p"); p.allFired = p.allFired or {}; table.insert(p.allFired, {...}) end
 local Workspace
 local groundInst = nil
 local function boxOf(part)
@@ -263,6 +265,11 @@ local CollectionSvc = {GetTagged = function(self, tag) return tags[tag] or {} en
 local PhysicsSvc = {groups = {}, RegisterCollisionGroup = function(self, g) self.groups[g] = true end, CollisionGroupSetCollidable = function() end}
 PhysicalProperties = {new = function(...) return {...} end}
 BrickColor = BrickColor or {new = function(n) return {Name = n} end}
+local SoundSvc = nil
+LightingSvc = nil -- создаётся в resetWorld ниже через newInst
+NumberSequence = NumberSequence or {new = function(...) return {...} end}
+NumberRange = NumberRange or {new = function(...) return {...} end}
+CFrame.Angles = CFrame.Angles or function() return CFrame.new(0, 0, 0) end
 local GuiSvc = {TopbarInset = {Min = {X = 120, Y = 0}, Height = 58}}
 function GuiSvc:GetPropertyChangedSignal() return Signal() end
 local PromptSvc = {}
@@ -292,9 +299,11 @@ end}
 Enum.TextFilterContext = {PublicChat = "PublicChat"}
 game = {PlaceVersion = 42, JobId = "abcdef0123456789", GetService = function(self, n)
 	local t = {TweenService = TweenSvc, UserInputService = UIS, TextService = TextServiceSvc, Players = PlayersSvc, Workspace = Workspace, ReplicatedStorage = ReplicatedStorage, ServerStorage = ServerStorage,
-		ServerScriptService = ServerScriptService, HttpService = HttpSvc, ContextActionService = CASvc, GuiService = GuiSvc, ProximityPromptService = PromptSvc, CollectionService = CollectionSvc, PhysicsService = PhysicsSvc, MarketplaceService = MarketSvc, Debris = Debris, PathfindingService = Pathfinding, RunService = RunServiceSvc}
+		ServerScriptService = ServerScriptService, HttpService = HttpSvc, ContextActionService = CASvc, GuiService = GuiSvc, ProximityPromptService = PromptSvc, CollectionService = CollectionSvc, PhysicsService = PhysicsSvc, MarketplaceService = MarketSvc, Debris = Debris, PathfindingService = Pathfinding, RunService = RunServiceSvc, Lighting = LightingSvc, SoundService = SoundSvc}
 	return t[n]
 end}
+LightingSvc = newInst("Lighting", "Lighting"); LightingSvc.Brightness = 2; LightingSvc.ExposureCompensation = 0
+SoundSvc = newInst("SoundService", "SoundService")
 local EventsModuleInst = newInst("ModuleScript", "EventManager"); EventsModuleInst.Parent = ReplicatedStorage
 local loadedEvents = nil
 local moduleRegistry = {}

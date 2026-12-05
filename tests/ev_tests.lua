@@ -62,7 +62,8 @@ check("C1. Дождь включается (RainFall внутри ramki)", E.Sta
 E.Stop(); check("C1. Дождь выключается", emitter.Enabled == false)
 Workspace:FindFirstChild("ramki").Parent = nil
 local okRain = E.Start(rainName)
-check("C1. нет RainFall -> false, без ошибки", okRain == false and E.GetCurrent() == nil)
+check("C1. нет RainFall: дождь всё равно идёт (погода у игроков), без ошибки", okRain == true and E.GetCurrent() == rainName and Workspace:GetAttribute("Raining") == true)
+E.Stop(); check("C1. остановка снимает Raining", Workspace:GetAttribute("Raining") == false)
 
 -- А ГДЕ?!
 resetWorld(); E = loadEvents(); loadedEvents = E
